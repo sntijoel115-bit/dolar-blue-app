@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dólar Blue - App</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      color: #f1f5f9;
+    }
+
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 2.5rem;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
+    }
+
+    h1 {
+      margin: 0 0 0.5rem;
+      font-size: 1.6rem;
+      text-align: center;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: #94a3b8;
+      margin-bottom: 1.8rem;
+      font-size: 0.9rem;
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      margin-bottom: 0.3rem;
+      color: #cbd5e1;
+    }
+
+    input {
+      width: 100%;
+      padding: 0.7rem 0.9rem;
+      margin-bottom: 1.1rem;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f1f5f9;
+      font-size: 1rem;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: #38bdf8;
+    }
+
+    button {
+      width: 100%;
+      padding: 0.8rem;
+      border: none;
+      border-radius: 8px;
+      background: #38bdf8;
+      color: #0f172a;
+      font-weight: 600;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    button:hover {
+      background: #0ea5e9;
+    }
+
+    button:disabled {
+      background: #475569;
+      cursor: not-allowed;
+    }
+
+    #mensaje {
+      margin-top: 1rem;
+      text-align: center;
+      font-size: 0.9rem;
+      min-height: 1.2rem;
+    }
+
+    .error {
+      color: #f87171;
+    }
+
+    .ok {
+      color: #4ade80;
+    }
+
+    #cotizacionView {
+      display: none;
+    }
+
+    .precio-principal {
+      text-align: center;
+      margin: 1.5rem 0;
+    }
+
+    .precio-principal .valor {
+      font-size: 3rem;
+      font-weight: 700;
+      color: #4ade80;
+    }
+
+    .precio-principal .label {
+      color: #94a3b8;
+      font-size: 0.95rem;
+    }
+
+    .detalle {
+      display: flex;
+      justify-content: space-between;
+      padding: 0.6rem 0;
+      border-bottom: 1px solid #334155;
+      font-size: 0.95rem;
+    }
+
+    .detalle:last-child {
+      border-bottom: none;
+    }
+
+    .detalle span:first-child {
+      color: #94a3b8;
+    }
+
+    .salir {
+      margin-top: 1.5rem;
+      background: transparent;
+      border: 1px solid #475569;
+      color: #cbd5e1;
+    }
+
+    .salir:hover {
+      background: #334155;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h1>💵 Dólar Blue</h1>
+    <p class="subtitle">Cotización en tiempo real - Argentina</p>
+
+    <!-- Vista de Login -->
+    <div id="loginView">
+      <label for="dni">DNI</label>
+      <input type="text" id="dni" placeholder="Ej: 12345678" inputmode="numeric" />
+
+      <label for="palabraSecreta">Palabra Secreta</label>
+      <input type="password" id="palabraSecreta" placeholder="Ingresá tu palabra secreta" />
+
+      <button id="btnIngresar">Ingresar</button>
+
+      <div id="mensaje"></div>
+    </div>
+
+    <!-- Vista de Cotización (oculta hasta validar) -->
+    <div id="cotizacionView">
+      <div class="precio-principal">
+        <div class="valor" id="precioVenta">$0</div>
+        <div class="label">Precio de Venta</div>
+      </div>
+
+      <div class="detalle">
+        <span>Precio de Compra</span>
+        <span id="precioCompra">-</span>
+      </div>
+      <div class="detalle">
+        <span>Promedio</span>
+        <span id="precioPromedio">-</span>
+      </div>
+      <div class="detalle">
+        <span>Última actualización</span>
+        <span id="fechaActualizacion">-</span>
+      </div>
+
+      <button class="salir" id="btnSalir">Cerrar sesión</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { validarSecreto } from "https://desarrollo-aplicaciones.vercel.app/2024/code/validar-secreto.js";
+    import { obtenerJson } from "https://desarrollo-aplicaciones.vercel.app/2024/code/obtener-json.js";
+
+    const loginView = document.getElementById('loginView');
+    const cotizacionView = document.getElementById('cotizacionView');
+    const mensaje = document.getElementById('mensaje');
+    const btnIngresar = document.getElementById('btnIngresar');
+    const btnSalir = document.getElementById('btnSalir');
+
+    btnIngresar.addEventListener('click', async () => {
+      const dni = document.getElementById('dni').value.trim();
+      const palabraSecreta = document.getElementById('palabraSecreta').value.trim();
+
+      if (!dni || !palabraSecreta) {
+        mostrarMensaje('Completá DNI y Palabra Secreta', 'error');
+        return;
+      }
+
+      btnIngresar.disabled = true;
+      mostrarMensaje('Cargando...', '');
+
+      try {
+        const esValido = await validarSecreto(dni, palabraSecreta);
+
+        if (esValido) {
+          mostrarMensaje('Palabra Secreta correcta ✅', 'ok');
+          await cargarCotizacion();
+          loginView.style.display = 'none';
+          cotizacionView.style.display = 'block';
+        } else {
+          mostrarMensaje('Palabra Secreta incorrecta ❌', 'error');
+        }
+      } catch (error) {
+        console.error(error);
+        mostrarMensaje('Ocurrió un error al validar. Intentá de nuevo.', 'error');
+      } finally {
+        btnIngresar.disabled = false;
+      }
+    });
+
+    btnSalir.addEventListener('click', () => {
+      cotizacionView.style.display = 'none';
+      loginView.style.display = 'block';
+      document.getElementById('dni').value = '';
+      document.getElementById('palabraSecreta').value = '';
+      mostrarMensaje('', '');
+    });
+
+    async function cargarCotizacion() {
+      const dolarBlue = await obtenerJson('https://dolarapi.com/v1/dolares/blue');
+
+      const venta = dolarBlue.venta;
+      const compra = dolarBlue.compra;
+      const promedio = ((venta + compra) / 2).toFixed(2);
+
+      document.getElementById('precioVenta').textContent = `$${venta}`;
+      document.getElementById('precioCompra').textContent = `$${compra}`;
+      document.getElementById('precioPromedio').textContent = `$${promedio}`;
+
+      if (dolarBlue.fechaActualizacion) {
+        const fecha = new Date(dolarBlue.fechaActualizacion);
+        document.getElementById('fechaActualizacion').textContent = fecha.toLocaleString('es-AR', {
+          dateStyle: 'short',
+          timeStyle: 'medium'
+        });
+      }
+    }
+
+    function mostrarMensaje(texto, tipo) {
+      mensaje.textContent = texto;
+      mensaje.className = tipo;
+    }
+  </script>
+
+</body>
+</html>
